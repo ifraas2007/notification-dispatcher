@@ -3,7 +3,8 @@
 [![CI](https://github.com/ifraas2007/notification-dispatcher/actions/workflows/ci.yml/badge.svg)](https://github.com/ifraas2007/notification-dispatcher/actions/workflows/ci.yml)
 
 A small Java project that routes notifications to **email**, **SMS**, and
-**push** channels through a common `Notifier` interface. It builds with the
+**push** channels through a common `Notifier` interface. It ships with a
+dependency-free web UI, a console demo, and a JUnit suite. It builds with the
 included Maven Wrapper (Maven 3.10.2), plain `javac`, or a local Maven install.
 
 Each channel implements the same contract, while `NotificationDispatcher`
@@ -19,10 +20,12 @@ every attempt independently.
 - **Failure isolation** — a bad address on one channel never blocks the others;
   each result is reported separately.
 - **Explicit registration** — duplicate or missing channel registrations fail fast.
-- **JUnit 5 test suite** — 18 tests covering registration, every channel,
-  multi-channel dispatch, failure isolation, and payload validation.
+- **Web UI** — compose a message in the browser, pick channels, and see each
+  delivery result; served by the JDK's built-in `HttpServer`, no extra dependencies.
+- **JUnit 5 test suite** — 26 tests covering registration, every channel,
+  multi-channel dispatch, failure isolation, payload validation, and the web API.
 - **GitHub Actions CI** — builds with Temurin JDK 26 and Maven 3.10.2 on every
-  push and pull request, running all 18 tests.
+  push and pull request, running all 26 tests.
 - **No local Maven install required** — the Maven Wrapper downloads 3.10.2
   automatically; the `javac` scripts also work.
 
@@ -46,15 +49,23 @@ every attempt independently.
 │   │   ├── Delivery.java                # one channel outcome
 │   │   ├── DispatchResult.java          # aggregated outcome
 │   │   ├── NotificationDispatcher.java  # routing + failure isolation
-│   │   └── Main.java                    # runnable demo
+│   │   ├── Main.java                    # runnable console demo
+│   │   └── web
+│   │       ├── WebServer.java           # built-in HttpServer + JSON endpoints
+│   │       ├── WebApi.java              # form -> Notification -> DispatchResult
+│   │       └── WebUi.java               # embedded single-page front end
 │   └── test/java/com/example/notify
-│       └── DispatcherTest.java          # JUnit 5 suite (18 tests)
+│       ├── DispatcherTest.java          # JUnit 5 suite (18 tests)
+│       └── web
+│           ├── WebApiTest.java          # 7 request-handling tests
+│           └── WebServerTest.java       # 1 HTTP integration test
 ├── mvnw                             # Maven Wrapper (Unix)
 ├── mvnw.cmd                         # Maven Wrapper (Windows)
 ├── pom.xml                          # Maven build (test / exec / package)
 ├── .gitattributes                   # keeps mvnw LF for Linux CI
 ├── build.ps1                        # compile main sources to out/
 ├── run.ps1                          # compile and run the demo
+├── run-web.ps1                      # compile and serve the web UI
 ├── run-tests.ps1                    # compile and run the JUnit suite
 ├── get-deps.ps1                     # download the JUnit standalone jar into lib/
 ├── lib/                             # downloaded dependencies (git-ignored)
@@ -85,8 +96,39 @@ The wrapper pins Maven 3.10.2, so local builds match CI:
 .\mvnw.cmd exec:java
 ```
 
-`verify` compiles, runs all 18 tests, and packages
+`verify` compiles, runs all 26 tests, and packages
 `target/notification-dispatcher-1.0.0.jar`.
+
+### Web UI (browser)
+
+Start the built-in server, then open <http://127.0.0.1:8080>:
+
+```powershell
+# Windows, via Maven
+.\mvnw.cmd -B -ntp exec:java "-Dexec.mainClass=com.example.notify.web.WebServer"
+
+# Windows, no Maven required
+.\run-web.ps1
+
+# macOS / Linux
+./mvnw -B -ntp exec:java "-Dexec.mainClass=com.example.notify.web.WebServer"
+```
+
+The page lets you enter a subject and message, tick the channels, and fill in
+one address per channel. Each dispatch shows an OK/FAIL row per channel, so a
+bad email address demonstrates failure isolation while SMS and push still pass.
+
+- Port: pass it as an argument (`.\run-web.ps1 9090`) or set `PORT`.
+- Bind address: defaults to `127.0.0.1`; set `HOST=0.0.0.0` to expose it on your LAN.
+- From the packaged jar:
+
+  ```powershell
+  java -cp target\notification-dispatcher-1.0.0.jar com.example.notify.web.WebServer
+  ```
+
+HTTP endpoints: `GET /` (the page), `GET /api/health`, and `POST /api/dispatch`
+using `application/x-www-form-urlencoded` fields `subject`, `body`, repeated
+`channels` (`EMAIL`, `SMS`, `PUSH`), and the matching `email`, `phone`, `token`.
 
 ### Helper scripts (no Maven required)
 
@@ -121,7 +163,8 @@ they produce the same results.
 
 ## Testing
 
-`DispatcherTest` uses JUnit 5 and is organized into nested groups:
+The suite has **26 JUnit 5 tests** across three classes. `DispatcherTest` is
+organized into nested groups:
 
 | Group | Covers |
 | --- | --- |
@@ -130,6 +173,10 @@ they produce the same results.
 | `multi-channel delivery` | broadcast, targeted subset, failure isolation |
 | `error reporting` | unregistered channels and missing recipients |
 | `Notification builder` | body/recipient requirements, blank addresses, per-channel recipients |
+
+`WebApiTest` covers form parsing, validation errors, JSON output, and failure
+isolation. `WebServerTest` starts the server on an ephemeral port and exercises
+the real HTTP endpoints.
 
 Delivery logs are muted during tests so the JUnit report stays clean.
 
@@ -145,7 +192,7 @@ runs on every push, every pull request, and on demand via
 | JDK | Temurin **26** (`actions/setup-java`) |
 | Maven | **3.10.2**, pinned by the Maven Wrapper (`./mvnw`) |
 | Build command | `./mvnw -B -ntp verify` |
-| Tests | all 18 JUnit tests (Surefire) |
+| Tests | all 26 JUnit tests (Surefire) |
 | Artifacts | `surefire-reports` and `notification-dispatcher-jar` |
 
 The job:
@@ -212,7 +259,7 @@ gh repo create notification-dispatcher --public --source=. --remote=origin --pus
 2. Select the **CI** workflow. A run named after your commit should appear
    within a few seconds (the `push` trigger).
 3. Open the run and confirm the **Build and test (JDK 26)** job is green.
-4. Check the job log for `Tests run: 18, Failures: 0, Errors: 0, Skipped: 0`
+4. Check the job log for `Tests run: 26, Failures: 0, Errors: 0, Skipped: 0`
    and `BUILD SUCCESS`.
 5. In the run summary, download the `surefire-reports` and
    `notification-dispatcher-jar` artifacts to confirm they were produced.
@@ -282,7 +329,7 @@ No changes to the dispatcher are required.
 
 ## Notes
 
-Delivery is **simulated** by printing to the console — this project focuses on
-the routing and interface design. To go to production, replace the `deliver`
-bodies with real providers (SMTP/SES, Twilio, FCM/APNs) and keep the same
-`Notifier` contract.
+Delivery is **simulated** by printing to the console; the web UI renders the
+same per-channel results. This project focuses on the routing and interface
+design. To go to production, replace the `deliver` bodies with real providers
+(SMTP/SES, Twilio, FCM/APNs) and keep the same `Notifier` contract.

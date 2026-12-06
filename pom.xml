@@ -17,6 +17,7 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <maven.compiler.release>17</maven.compiler.release>
         <junit.version>5.14.5</junit.version>
+        <exec.mainClass>com.example.notify.Main</exec.mainClass>
     </properties>
 
     <dependencies>
@@ -47,7 +48,7 @@
                 <artifactId>exec-maven-plugin</artifactId>
                 <version>3.8.0</version>
                 <configuration>
-                    <mainClass>com.example.notify.Main</mainClass>
+                    <mainClass>${exec.mainClass}</mainClass>
                 </configuration>
             </plugin>
 
