@@ -327,6 +327,24 @@ result.printSummary();   // prints one line per channel
 
 No changes to the dispatcher are required.
 
+## Project report
+
+A full mini-project report describing the design, implementation, tests and
+results is included:
+
+- [`report/Notification_Dispatcher_Mini_Project_Report.pdf`](report/Notification_Dispatcher_Mini_Project_Report.pdf)
+
+To regenerate it, install ReportLab and run the generator from the repository
+root:
+
+```powershell
+python -m pip install reportlab
+python report/generate_report.py
+```
+
+The generator reads the screenshots in `report/assets/` and writes the PDF next
+to itself.
+
 ## Notes
 
 Delivery is **simulated** by printing to the console; the web UI renders the
