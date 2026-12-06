@@ -1,0 +1,10 @@
+# Normalize line endings across platforms.
+* text=auto
+
+# Unix scripts must keep LF so they run on Linux CI runners.
+mvnw text eol=lf
+*.sh text eol=lf
+
+# Windows batch files keep CRLF.
+*.cmd text eol=crlf
+*.bat text eol=crlf
